@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Generador de Mosaicos Fotográficos v2</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --primary: #1a365d;
+      --text: #1f2937;
+      --border: #d1d5db;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; padding: 20px; background: var(--bg); color: var(--text); }
+    .container { max-width: 1100px; margin: 0 auto; }
+    h1 { margin-top: 0; color: var(--primary); font-size: 1.4rem; }
+    .panel {
+      background: var(--card);
+      padding: 20px;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+      margin-bottom: 24px;
+    }
+    .grid-controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    label { display: flex; flex-direction: column; font-size: 0.85rem; font-weight: 600; gap: 5px; }
+    input, select {
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.92rem;
+    }
+    .full-width { grid-column: 1 / -1; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    button {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 11px 20px;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.95rem;
+    }
+    button:disabled { background: #9ca3af; cursor: not-allowed; }
+    button.secondary { background: #2f855a; }
+    .status-box {
+      margin-top: 12px;
+      padding: 10px 14px;
+      background: #edf2f7;
+      border-left: 4px solid var(--primary);
+      border-radius: 4px;
+      font-size: 0.9rem;
+    }
+    .mosaics-list { display: flex; flex-direction: column; gap: 28px; }
+    .mosaic-item {
+      background: var(--card);
+      padding: 16px;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+    .mosaic-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    canvas {
+      max-width: 100%;
+      height: auto;
+      border: 1px solid var(--border);
+      display: block;
+      margin: 0 auto;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>📸 Generador Automático de Mosaicos de Muestra</h1>
+
+    <div class="panel">
+      <div class="grid-controls">
+        <label class="full-width">
+          1. Selecciona tus fotografías (.JPG, .JPEG, .PNG, .WEBP):
+          <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp,image/*" multiple />
+        </label>
+
+        <label>
+          Columnas por mosaico:
+          <input type="number" id="cols" value="4" min="1" max="10" />
+        </label>
+
+        <label>
+          Filas por mosaico:
+          <input type="number" id="rows" value="5" min="1" max="15" />
+        </label>
+
+        <label>
+          Formato de etiqueta:
+          <select id="labelMode">
+            <option value="full">Nombre completo (ej. DSC00007.JPG)</option>
+            <option value="number">Solo número sin ceros (ej. #7)</option>
+            <option value="digits">Número con ceros (ej. 00007)</option>
+          </select>
+        </label>
+
+        <label>
+          Sello de agua sobre cada foto:
+          <select id="watermarkMode">
+            <option value="none">Sin sello encima (foto limpia)</option>
+            <option value="sample">Marca suave "MUESTRA" en el centro</option>
+          </select>
+        </label>
+
+        <label class="full-width">
+          Título superior:
+          <input type="text" id="headerTitle" value="MUESTRARIO DE FOTOS • ACTO DE GRADUACIÓN" />
+        </label>
+
+        <label class="full-width">
+          Subtítulo superior:
+          <input type="text" id="headerSub" value="Pide tus fotos por WhatsApp indicando el código o número (ej. DSC00007.JPG o #7)" />
+        </label>
+
+        <label class="full-width">
+          Pie de página — Línea 1 (Contacto y pago):
+          <input type="text" id="footerLine1" value="PEDIDOS WHATSAPP: +591 77595073 | PAGO QR YAPE: Orlando Moises Flores Huanca" />
+        </label>
+
+        <label class="full-width">
+          Pie de página — Línea 2 (Precios y condición):
+          <input type="text" id="footerLine2" value="2 Bs. Imagen Regular • 5 Bs. Alta Calidad (Mosaicos e Impresión) | Entrega 100% digital (sin papel)" />
+        </label>
+      </div>
+
+      <div class="actions">
+        <button type="button" id="generateBtn">Generar Mosaicos</button>
+        <button type="button" id="downloadAllBtn" class="secondary" style="display:none;">Descargar Todos (.JPG)</button>
+      </div>
+
+      <div class="status-box" id="statusText">
+        Esperando que selecciones tus fotografías...
+      </div>
+    </div>
+
+    <div id="mosaicsContainer" class="mosaics-list"></div>
+  </div>
+
+  <script>
+    const fileInput = document.getElementById('fileInput');
+    const generateBtn = document.getElementById('generateBtn');
+    const downloadAllBtn = document.getElementById('downloadAllBtn');
+    const statusText = document.getElementById('statusText');
+    const mosaicsContainer = document.getElementById('mosaicsContainer');
+
+    let generatedCanvases = [];
+
+    fileInput.addEventListener('change', () => {
+      const count = fileInput.files ? fileInput.files.length : 0;
+      if (count > 0) {
+        statusText.textContent = `✅ ${count} archivo(s) seleccionado(s). Haz clic en "Generar Mosaicos".`;
+      } else {
+        statusText.textContent = 'No se seleccionó ningún archivo.';
+      }
+    });
+
+    function formatLabel(filename, mode) {
+      if (mode === 'full') return filename;
+      const base = filename.replace(/\.[^/.]+$/, '');
+      const match = base.match(/(\d+)/);
+      if (!match) return filename;
+      if (mode === 'digits') return match[1];
+      if (mode === 'number') return '#' + parseInt(match[1], 10);
+      return filename;
+    }
+
+    function loadImageSafe(file) {
+      return new Promise((resolve) => {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          resolve({ img, name: file.name, url, ok: true });
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          resolve({ name: file.name, ok: false });
+        };
+        img.src = url;
+      });
+    }
+
+    function drawCoverImage(ctx, img, x, y, w, h) {
+      const imgRatio = img.width / img.height;
+      const boxRatio = w / h;
+      let sx = 0, sy = 0, sw = img.width, sh = img.height;
+
+      if (imgRatio > boxRatio) {
+        sw = img.height * boxRatio;
+        sx = (img.width - sw) / 2;
+      } else {
+        sh = img.width / boxRatio;
+        sy = (img.height - sh) / 2;
+      }
+      ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+    }
+
+    generateBtn.addEventListener('click', async () => {
+      try {
+        const files = Array.from(fileInput.files || []);
+        if (files.length === 0) {
+          statusText.textContent = '⚠️ Primero selecciona tus fotos en el botón "Seleccionar archivos".';
+          return;
+        }
+
+        generateBtn.disabled = true;
+        downloadAllBtn.style.display = 'none';
+        mosaicsContainer.innerHTML = '';
+        generatedCanvases = [];
+
+        files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+
+        const cols = Math.max(1, parseInt(document.getElementById('cols').value, 10) || 4);
+        const rows = Math.max(1, parseInt(document.getElementById('rows').value, 10) || 5);
+        const labelMode = document.getElementById('labelMode').value;
+        const watermarkMode = document.getElementById('watermarkMode').value;
+        const headerTitle = document.getElementById('headerTitle').value;
+        const headerSub = document.getElementById('headerSub').value;
+        const footerLine1 = document.getElementById('footerLine1').value;
+        const footerLine2 = document.getElementById('footerLine2').value;
+
+        const perPage = cols * rows;
+        const totalPages = Math.ceil(files.length / perPage);
+
+        const canvasW = 1600;
+        const headerH = 135;
+        const footerH = 125;
+        const padding = 36;
+        const gapX = 24;
+        const gapY = 44;
+
+        const gridW = canvasW - padding * 2;
+        const thumbW = (gridW - gapX * (cols - 1)) / cols;
+        const thumbH = Math.round(thumbW * 0.68);
+        const gridH = rows * thumbH + (rows - 1) * gapY + 34;
+        const canvasH = headerH + padding + gridH + padding + footerH;
+
+        let skipped = 0;
+
+        for (let page = 0; page < totalPages; page++) {
+          const chunk = files.slice(page * perPage, (page + 1) * perPage);
+
+          const canvas = document.createElement('canvas');
+          canvas.width = canvasW;
+          canvas.height = canvasH;
+          const ctx = canvas.getContext('2d');
+
+          // Fondo blanco
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvasW, canvasH);
+
+          // Encabezado
+          ctx.fillStyle = '#14284b';
+          ctx.fillRect(0, 0, canvasW, headerH);
+          ctx.fillStyle = '#d69e2e';
+          ctx.fillRect(0, headerH - 6, canvasW, 6);
+
+          ctx.fillStyle = '#f6ad55';
+          ctx.font = 'bold 34px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(headerTitle, canvasW / 2, 56);
+
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '22px system-ui, sans-serif';
+          ctx.fillText(headerSub, canvasW / 2, 100);
+
+          // Dibujar una por una para no saturar la memoria
+          for (let idx = 0; idx < chunk.length; idx++) {
+            const globalIdx = page * perPage + idx + 1;
+            statusText.textContent = `⏳ Procesando foto ${globalIdx} de ${files.length} (Mosaico ${page + 1}/${totalPages})...`;
+
+            const item = await loadImageSafe(chunk[idx]);
+            const r = Math.floor(idx / cols);
+            const c = idx % cols;
+            const x = padding + c * (thumbW + gapX);
+            const y = headerH + padding + r * (thumbH + gapY);
+
+            ctx.strokeStyle = '#d1d5db';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x - 1, y - 1, thumbW + 2, thumbH + 2);
+
+            if (item.ok) {
+              drawCoverImage(ctx, item.img, x, y, thumbW, thumbH);
+              URL.revokeObjectURL(item.url);
+            } else {
+              skipped++;
+              ctx.fillStyle = '#f3f4f6';
+              ctx.fillRect(x, y, thumbW, thumbH);
+              ctx.fillStyle = '#6b7280';
+              ctx.font = '18px system-ui, sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillText('Formato no compatible', x + thumbW / 2, y + thumbH / 2);
+            }
+
+            if (watermarkMode === 'sample') {
+              ctx.save();
+              ctx.translate(x + thumbW / 2, y + thumbH / 2);
+              ctx.rotate(-0.35);
+              ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+              ctx.font = 'bold 28px system-ui, sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillText('MUESTRA', 0, 10);
+              ctx.restore();
+            }
+
+            const label = formatLabel(chunk[idx].name, labelMode);
+            ctx.fillStyle = '#111827';
+            ctx.font = 'bold 22px system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(label, x + thumbW / 2, y + thumbH + 28);
+          }
+
+          // Pie de página
+          const footerY = canvasH - footerH;
+          ctx.fillStyle = '#d69e2e';
+          ctx.fillRect(0, footerY, canvasW, 6);
+          ctx.fillStyle = '#14284b';
+          ctx.fillRect(0, footerY + 6, canvasW, footerH - 6);
+
+          ctx.fillStyle = '#f6ad55';
+          ctx.font = 'bold 24px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(footerLine1, canvasW / 2, footerY + 52);
+
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '21px system-ui, sans-serif';
+          ctx.fillText(footerLine2, canvasW / 2, footerY + 94);
+
+          const firstLabel = formatLabel(chunk[0].name, 'digits');
+          const lastLabel = formatLabel(chunk[chunk.length - 1].name, 'digits');
+          const outName = `mosaico_${page + 1}_${firstLabel}-${lastLabel}.jpg`;
+
+          generatedCanvases.push({ canvas, filename: outName });
+
+          const card = document.createElement('div');
+          card.className = 'mosaic-item';
+
+          const topBar = document.createElement('div');
+          topBar.className = 'mosaic-header';
+
+          const titleSpan = document.createElement('strong');
+          titleSpan.textContent = `Mosaico ${page + 1} de ${totalPages} (${outName})`;
+
+          const dlBtn = document.createElement('button');
+          dlBtn.type = 'button';
+          dlBtn.textContent = 'Descargar JPG';
+          dlBtn.onclick = () => downloadCanvas(canvas, outName);
+
+          topBar.appendChild(titleSpan);
+          topBar.appendChild(dlBtn);
+          card.appendChild(topBar);
+          card.appendChild(canvas);
+          mosaicsContainer.appendChild(card);
+        }
+
+        statusText.textContent = `🎉 ¡Listo! Se generaron ${totalPages} mosaico(s).` +
+          (skipped > 0 ? ` (${skipped} archivo(s) no se pudieron leer por formato).` : '');
+        downloadAllBtn.style.display = totalPages > 1 ? 'inline-block' : 'none';
+      } catch (err) {
+        statusText.textContent = '❌ Ocurrió un error: ' + err.message;
+      } finally {
+        generateBtn.disabled = false;
+      }
+    });
+
+    function downloadCanvas(canvas, filename) {
+      const link = document.createElement('a');
+      link.download = filename;
+      link.href = canvas.toDataURL('image/jpeg', 0.92);
+      link.click();
+    }
+
+    downloadAllBtn.addEventListener('click', () => {
+      generatedCanvases.forEach((item, index) => {
+        setTimeout(() => downloadCanvas(item.canvas, item.filename), index * 350);
+      });
+    });
+  </script>
+</body>
+</html>
