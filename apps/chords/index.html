@@ -1,0 +1,1765 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Seguimiento de Acordes (120 BPM)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root { --bg: #f4f6f9; --card: #ffffff; --primary: #1e3a5f; --accent: #3b82f6; --text: #1f2937; --muted: #6b7280; --border: #e5e7eb; }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+    body { margin: 0; padding: 16px; font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); overflow-x: hidden; }
+    .container { max-width: 1100px; margin: 0 auto; width: 100%; }
+    .hidden { display: none !important; }
+
+    /* Cabecera */
+    .header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .header-left { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 10px; flex-wrap: wrap; }
+    .header h1 { margin: 0; font-size: 1.35rem; color: var(--primary); }
+    .header-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .btn-toggle-dash { border: 1px solid var(--border); background: var(--card); color: var(--primary); padding: 6px 12px; border-radius: 8px; font-size: 0.8rem; font-weight: 600; cursor: pointer; font-family: inherit; }
+    .btn-toggle-dash:hover { background: #eef2f7; }
+
+    /* Metrónomo Sticky */
+    .metronome { position: sticky; top: 8px; z-index: 100; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(8px); padding: 10px 14px; margin-bottom: 14px; border-radius: 12px; border: 1px solid var(--border); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08); }
+    .metro-main { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .metro-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .metro-summary { font-size: 0.75rem; font-weight: 600; color: var(--primary); background: #eef2f7; padding: 4px 8px; border-radius: 6px; white-space: nowrap; }
+    .metro-settings { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .metro-inputs { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; color: var(--muted); flex-wrap: wrap; }
+    .metro-inputs label { display: flex; align-items: center; gap: 4px; font-weight: 600; cursor: pointer; }
+    .btn-metro { border: none; background: var(--primary); color: #fff; padding: 8px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; font-family: inherit; }
+    .btn-metro.active { background: #dc2626; }
+    .btn-bpm-step { border: 1px solid var(--border); background: #f9fafb; color: var(--primary); padding: 7px 9px; border-radius: 8px; font-size: 0.78rem; font-weight: 700; cursor: pointer; font-family: inherit; }
+    .btn-bpm-step:hover { background: #eef2f7; }
+    .btn-reset, .btn-metro-cfg { border: 1px solid var(--border); background: #f9fafb; color: var(--text); padding: 8px 10px; border-radius: 8px; font-weight: 600; cursor: pointer; font-family: inherit; }
+    .btn-metro-cfg { display: none; }
+
+    /* Indicadores visuales de posición del pulso */
+    .beat-indicators { display: flex; align-items: center; gap: 5px; padding: 2px 4px; }
+    .beat-dot { width: 22px; height: 22px; border-radius: 50%; background: #e5e7eb; color: #6b7280; font-size: 0.72rem; font-weight: 700; display: flex; align-items: center; justify-content: center; transition: transform 0.08s ease, background 0.08s ease, color 0.08s ease; }
+    .beat-dot.flash { background: #10b981; color: #ffffff; transform: scale(1.15); box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2); }
+    .beat-dot.accent { background: #f59e0b; color: #ffffff; transform: scale(1.22); box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25); }
+    .beat-dot.countin { background: #3b82f6; color: #ffffff; transform: scale(1.15); box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25); }
+
+    .timer-config { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-left: 1px solid var(--border); padding-left: 10px; font-size: 0.8rem; color: var(--muted); }
+    .timer-config label { display: flex; align-items: center; gap: 4px; font-weight: 600; }
+    .time-input { width: auto; min-width: 60px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.82rem; font-weight: 600; text-align: center; background: #fff; color: var(--text); font-family: inherit; }
+    .timer-display { font-family: 'Roboto Mono', monospace; font-size: 0.95rem; font-weight: 700; color: var(--primary); min-width: 52px; text-align: center; }
+    .timer-status { font-size: 0.72rem; font-weight: 600; padding: 3px 8px; border-radius: 6px; background: #f3f4f6; color: var(--muted); }
+    .timer-status.countin { background: #dbeafe; color: #1e40af; }
+    .timer-status.done { background: #d1fae5; color: #065f46; }
+
+    /* KPIs & Dashboard */
+    .dashboard-wrapper { margin-bottom: 16px; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 10px; }
+    .kpi-card { background: var(--card); padding: 14px; border-radius: 12px; border: 1px solid var(--border); text-align: center; }
+    .kpi-title { font-size: 0.78rem; color: var(--muted); font-weight: 600; text-transform: uppercase; }
+    .kpi-value { font-size: 1.5rem; font-weight: 700; color: var(--primary); margin: 4px 0; }
+    .kpi-sub { font-size: 0.78rem; color: var(--muted); }
+    .progress-bar { height: 8px; background: #e5e7eb; border-radius: 999px; overflow: hidden; margin-top: 8px; }
+    .progress-fill { height: 100%; background: var(--primary); transition: width 0.3s ease; }
+
+    .data-tools { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; align-items: center; padding: 8px 12px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; font-size: 0.78rem; color: var(--muted); }
+    .data-tools-label { margin-right: auto; font-weight: 600; }
+    .btn-tool { border: 1px solid var(--border); background: #f9fafb; color: var(--text); padding: 5px 10px; border-radius: 7px; font-size: 0.76rem; font-weight: 600; cursor: pointer; font-family: inherit; }
+    .btn-tool:hover { background: #eef2f7; }
+    .btn-tool.danger { color: #b91c1c; border-color: #fecaca; background: #fef2f2; }
+    .btn-tool.danger:hover { background: #fee2e2; }
+
+    /* Filtros */
+    .controls { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; width: 100%; min-width: 0; }
+    .controls-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; width: 100%; min-width: 0; }
+    .search-input { flex: 1; min-width: 160px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--border); font-size: 0.95rem; background: var(--card); font-family: inherit; }
+    .btn-toggle-filters { display: none; border: 1px solid var(--border); background: var(--card); color: var(--primary); padding: 9px 12px; border-radius: 10px; font-size: 0.85rem; font-weight: 600; cursor: pointer; white-space: nowrap; font-family: inherit; }
+    .filters-panel { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; width: 100%; min-width: 0; }
+    .selects-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; min-width: 0; }
+    .filter-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
+    .chip { border: 1px solid var(--border); background: var(--card); color: var(--text); padding: 7px 12px; border-radius: 999px; font-size: 0.82rem; font-weight: 600; cursor: pointer; font-family: inherit; white-space: nowrap; }
+    .chip:hover { background: #f9fafb; }
+    .chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    select.chip { padding-right: 10px; }
+
+    .results-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-size: 0.82rem; color: var(--muted); min-height: 28px; }
+    .btn-clear-filters { border: none; background: transparent; color: var(--accent); font-weight: 600; font-size: 0.82rem; cursor: pointer; padding: 4px 8px; border-radius: 6px; font-family: inherit; }
+    .btn-clear-filters:hover { background: #eff6ff; }
+
+    /* Tarjetas de Acordes */
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; }
+    .card { background: var(--card); border-radius: 12px; padding: 14px; border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+    .card.is-studying { border-color: #f59e0b; box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.25); }
+    .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .chord-name { font-weight: 700; font-size: 1.05rem; color: var(--primary); }
+    .badges { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; justify-content: flex-end; }
+    .badge { font-size: 0.72rem; font-weight: 600; padding: 3px 8px; border-radius: 6px; }
+    .cat-Abierto { background: #dbeafe; color: #1e40af; }
+    .cat-Cejilla { background: #f3e8ff; color: #6b21a8; }
+    .cat-Sub { background: #e0f2fe; color: #0369a1; }
+    .st-Dominado { background: #d1fae5; color: #065f46; }
+    .st-En { background: #fef08a; color: #854d0e; }
+    .st-Pendiente { background: #f3f4f6; color: #4b5563; }
+
+    .btn-study { border: 1px solid var(--border); background: #f9fafb; color: var(--muted); font-size: 0.72rem; font-weight: 600; padding: 3px 8px; border-radius: 6px; cursor: pointer; font-family: inherit; }
+    .btn-study:hover { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
+    .btn-study.active { background: #fef3c7; color: #92400e; border-color: #f59e0b; }
+
+    .diagram-wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #f9fafb; padding: 10px 12px; border-radius: 8px; border: 1px solid #f3f4f6; }
+    .chord-svg { display: block; width: 128px; height: auto; flex-shrink: 0; }
+    pre.diagram { margin: 0; font-family: 'Roboto Mono', monospace; font-size: 0.82rem; line-height: 1.25; color: #111827; white-space: pre; }
+    .mastery-box { flex: 1; text-align: right; min-width: 60px; }
+    .mastery-pct { font-size: 1.35rem; font-weight: 700; color: var(--primary); }
+    .mastery-lbl { font-size: 0.72rem; color: var(--muted); }
+
+    .pulses { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .pulse-item label { display: block; font-size: 0.72rem; color: var(--muted); margin-bottom: 3px; font-weight: 600; }
+    .pulse-select { width: 100%; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); font-size: 0.82rem; font-weight: 600; cursor: pointer; font-family: inherit; }
+    .val-Sin { background: #f3f4f6; color: #4b5563; }
+    .val-Con { background: #fee2e2; color: #991b1b; }
+    .val-Limpio { background: #fef3c7; color: #92400e; }
+    .val-Dominado { background: #d1fae5; color: #065f46; }
+
+    .notes-input { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); font-size: 0.82rem; font-family: inherit; }
+    .status-toast { position: fixed; bottom: 16px; right: 16px; background: #111827; color: #fff; padding: 8px 14px; border-radius: 8px; font-size: 0.82rem; opacity: 0; transition: opacity 0.2s; pointer-events: none; z-index: 200; }
+    .status-toast.show { opacity: 1; }
+
+    /* Modal personalizado de confirmación / mensajes */
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(17, 24, 39, 0.45); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 300; }
+    .modal-box { background: var(--card); border-radius: 12px; border: 1px solid var(--border); max-width: 400px; width: 100%; padding: 18px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15); }
+    .modal-title { margin: 0 0 8px 0; font-size: 1.05rem; color: var(--primary); }
+    .modal-text { margin: 0 0 16px 0; font-size: 0.88rem; color: var(--muted); line-height: 1.45; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+    .btn-modal-cancel { border: 1px solid var(--border); background: #fff; color: var(--text); padding: 7px 14px; border-radius: 8px; font-size: 0.84rem; font-weight: 600; cursor: pointer; font-family: inherit; }
+    .btn-modal-confirm { border: none; background: #dc2626; color: #fff; padding: 7px 14px; border-radius: 8px; font-size: 0.84rem; font-weight: 600; cursor: pointer; font-family: inherit; }
+
+    /* Ajustes específicos para Móviles */
+    @media (max-width: 768px) {
+      body { padding: 10px; }
+      .metronome { padding: 8px 10px; gap: 8px; top: 4px; }
+      .metro-main { width: 100%; justify-content: space-between; }
+      .btn-metro-cfg { display: inline-flex; align-items: center; justify-content: center; }
+      .metro-settings { display: none; width: 100%; padding-top: 8px; border-top: 1px solid var(--border); }
+      .metro-settings.open { display: flex; }
+      .timer-config { border-left: none; padding-left: 0; }
+      .data-tools-label { width: 100%; }
+
+      /* Evita zoom automático en iOS al tocar inputs */
+      .search-input, select.chip, .time-input, .notes-input, .pulse-select { font-size: 16px; }
+
+      .btn-toggle-filters { display: inline-flex; align-items: center; gap: 4px; }
+      .filters-panel {
+        display: none;
+        flex-direction: column;
+        align-items: stretch;
+        width: 100%;
+        max-width: 100%;
+        overflow: hidden;
+        background: var(--card);
+        padding: 12px;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+      }
+      .filters-panel.open { display: flex; }
+
+      .selects-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        width: 100%;
+        gap: 8px;
+      }
+      .selects-row select.chip {
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      /* Carrusel horizontal para los chips en móvil */
+      .filter-group {
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        padding-bottom: 2px;
+        scrollbar-width: none;
+      }
+      .filter-group::-webkit-scrollbar { display: none; }
+      .filter-group .chip { flex-shrink: 0; }
+    }
+
+    @media (max-width: 420px) {
+      .selects-row {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Cabecera principal -->
+    <div class="header">
+      <div class="header-left">
+        <h1>🎸 Acordes</h1>
+        <div class="header-actions">
+          <button id="btnToggleDash" class="btn-toggle-dash" onclick="toggleDashboard()">📊 Mostrar Dashboard</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Metrónomo Sticky independiente del header -->
+    <div class="metronome">
+      <div class="metro-main">
+        <div id="beatIndicators" class="beat-indicators"></div>
+        <span id="timerDisplay" class="timer-display">00:00</span>
+        <span id="metroSummary" class="metro-summary">120 BPM · 4/4 · 2m</span>
+        <div class="metro-actions">
+          <button class="btn-bpm-step" title="Bajar 5 BPM" onclick="ajustarBPM(-5)">-5</button>
+          <button id="btnMetro" class="btn-metro" onclick="toggleMetronome()">▶ Iniciar</button>
+          <button class="btn-bpm-step" title="Subir 5 BPM" onclick="ajustarBPM(5)">+5</button>
+          <button class="btn-reset" title="Reiniciar tiempo" onclick="resetTimer()">↺</button>
+          <button class="btn-metro-cfg" title="Configurar metrónomo" onclick="toggleMetroConfig()">⚙️</button>
+        </div>
+      </div>
+
+      <div id="metroSettings" class="metro-settings">
+        <div class="metro-inputs">
+          <label>BPM:
+            <select id="bpmInput" class="time-input" onchange="actualizarConfigMetronomo()">
+              <option value="80">80</option>
+              <option value="85">85</option>
+              <option value="90">90</option>
+              <option value="95">95</option>
+              <option value="100">100</option>
+              <option value="105">105</option>
+              <option value="110">110</option>
+              <option value="115">115</option>
+              <option value="120" selected>120</option>
+              <option value="125">125</option>
+              <option value="130">130</option>
+              <option value="135">135</option>
+              <option value="140">140</option>
+              <option value="145">145</option>
+              <option value="150">150</option>
+              <option value="155">155</option>
+              <option value="160">160</option>
+              <option value="165">165</option>
+              <option value="170">170</option>
+              <option value="175">175</option>
+              <option value="180">180</option>
+            </select>
+          </label>
+          <label>Pulsos:
+            <select id="beatsInput" class="time-input" onchange="cambiarPulsos()">
+              <option value="3">3</option>
+              <option value="4" selected>4</option>
+              <option value="6">6</option>
+            </select>
+          </label>
+          <label title="Compás de aviso antes de iniciar">
+            <input id="countInCheck" type="checkbox" checked onchange="guardarConfigMetronomoLocal()"> Aviso previo
+          </label>
+        </div>
+        <div class="timer-config">
+          <label>Tiempo (m):
+            <select id="targetMinutes" class="time-input" onchange="cambiarTiempo()">
+              <option value="2" selected>2 min</option>
+              <option value="3">3 min</option>
+              <option value="4">4 min</option>
+              <option value="5">5 min</option>
+              <option value="6">6 min</option>
+              <option value="7">7 min</option>
+              <option value="8">8 min</option>
+            </select>
+          </label>
+          <span id="timerStatus" class="timer-status">Listo</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dashboard de KPIs y herramientas de datos (oculto por defecto) -->
+    <div id="kpisSection" class="dashboard-wrapper hidden">
+      <div class="kpis">
+        <div class="kpi-card">
+          <div class="kpi-title">Acordes Dominados</div>
+          <div id="kpiDominados" class="kpi-value">--</div>
+          <div id="kpiResumen" class="kpi-sub">--</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-title">Progreso General</div>
+          <div id="kpiProgreso" class="kpi-value">--</div>
+          <div class="progress-bar"><div id="kpiBarra" class="progress-fill" style="width:0%"></div></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-title">Abiertos vs. Cejilla</div>
+          <div id="kpiCategoria" class="kpi-value">--</div>
+          <div class="kpi-sub">Abiertos | Cejilla</div>
+        </div>
+      </div>
+      <div class="data-tools">
+        <span class="data-tools-label">💾 Respaldo local (localStorage):</span>
+        <button class="btn-tool" onclick="exportarJSON()">⬇ Exportar JSON</button>
+        <button class="btn-tool" onclick="document.getElementById('importFileInput').click()">⬆ Importar JSON</button>
+        <input id="importFileInput" type="file" accept="application/json" class="hidden" onchange="importarJSON(event)">
+        <button class="btn-tool danger" onclick="abrirModalRestablecer()">↺ Restablecer datos</button>
+      </div>
+    </div>
+
+    <!-- Controles y filtros -->
+    <div class="controls">
+      <div class="controls-top">
+        <input id="searchBox" class="search-input" type="text" placeholder="Buscar acorde o nota (ej. Cm, Sol, F#)..." aria-label="Buscar acordes">
+        <button class="chip" id="btnSoloEstudiando" onclick="toggleFiltroEstudiando(this)">⭐ Estudiando (0)</button>
+        <button id="btnToggleFilters" class="btn-toggle-filters" onclick="toggleFiltersPanel()">🎛️ Filtros</button>
+      </div>
+
+      <div id="filtersPanel" class="filters-panel">
+        <div class="selects-row">
+          <select id="chordSelect" class="chip" onchange="renderAcordes()" title="Elegir un acorde específico">
+            <option value="Todos">🎸 Todos los acordes</option>
+          </select>
+          <select id="sortSelect" class="chip" onchange="renderAcordes()" title="Ordenar tarjetas">
+            <option value="original">Orden: Lista original</option>
+            <option value="desc">Orden: Mayor dominio primero</option>
+            <option value="asc">Orden: Menor dominio primero</option>
+          </select>
+        </div>
+
+        <div class="filter-group" id="catFilters">
+          <button class="chip active" onclick="setFilter('cat', 'Todos', this)">Todos</button>
+          <button class="chip" onclick="setFilter('cat', 'Abierto', this)">Abierto</button>
+          <button class="chip" onclick="setFilter('cat', 'Cejilla', this)">Cejilla</button>
+          <button class="chip" onclick="setFilter('cat', 'Séptimas', this)">Séptimas</button>
+          <button class="chip" onclick="setFilter('cat', 'Sus/add9', this)">Sus/add9</button>
+        </div>
+
+        <div class="filter-group" id="stateFilters">
+          <button class="chip active" onclick="setFilter('state', 'Todos', this)">Cualquier Estado</button>
+          <button class="chip" onclick="setFilter('state', 'Pendiente', this)">Pendiente</button>
+          <button class="chip" onclick="setFilter('state', 'En Progreso', this)">En Progreso</button>
+          <button class="chip" onclick="setFilter('state', 'Con dificultad', this)">⚠️ Con dificultad</button>
+          <button class="chip" onclick="setFilter('state', 'Dominado', this)">Dominado</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="results-bar">
+      <span id="resultsCount">Cargando acordes...</span>
+      <button id="btnClearFilters" class="btn-clear-filters hidden" onclick="limpiarFiltros()">↺ Limpiar filtros</button>
+    </div>
+
+    <div id="grid" class="grid">Cargando acordes...</div>
+  </div>
+
+  <!-- Toast de notificaciones -->
+  <div id="toast" class="status-toast" role="status" aria-live="polite">Sincronizado</div>
+
+  <!-- Modal de confirmación para restablecer datos (evita usar confirm()) -->
+  <div id="resetModal" class="modal-backdrop hidden" onclick="cerrarModalSiBackdrop(event)">
+    <div class="modal-box">
+      <h3 class="modal-title">¿Restablecer todos los datos?</h3>
+      <p class="modal-text">Esta acción borrará tu progreso actual, notas, acordes marcados en "Estudiando" y volverá a los 36 acordes iniciales en cero.</p>
+      <div class="modal-actions">
+        <button class="btn-modal-cancel" onclick="cerrarModalRestablecer()">Cancelar</button>
+        <button class="btn-modal-confirm" onclick="confirmarRestablecerDatos()">Sí, restablecer</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- CONSTANTES Y CLAVES DE LOCALSTORAGE ---
+    const OPCIONES_PULSO = ['Sin iniciar', 'Con dificultad', 'Limpio', 'Dominado'];
+    const STORAGE_KEYS = {
+      acordes: 'acordes_data_v3',
+      estudiando: 'acordesEstudiando',
+      configMetro: 'configMetronomo'
+    };
+
+    // Puntuación por pulso para calcular el % de dominio
+    const PESOS_PULSO = {
+      'Sin iniciar': 0,
+      'Con dificultad': 25,
+      'Limpio': 75,
+      'Dominado': 100
+    };
+
+    // --- CATÁLOGO BASE DE 36 ACORDES ---
+    // categoria: 'Abierto' | 'Cejilla' (para KPIs Abiertos vs Cejilla)
+    // subcategoria: 'Básicos' | 'Séptimas' | 'Sus/add9' | 'Cejilla+' (para filtros)
+    const CATALOGO_ACORDES = [
+      // 1. Básicos Abiertos (8)
+      {
+        id: 'C',
+        acorde: 'C',
+        categoria: 'Abierto',
+        subcategoria: 'Básicos',
+        grafica:
+          'x   o   o \n' +
+          '┬─┬─┬─┬─┬─┐\n' +
+          '│ │ │ │ * │\n' +
+          '│ │ * │ │ │\n' +
+          '│ * │ │ │ │'
+      },
+      {
+        id: 'G',
+        acorde: 'G',
+        categoria: 'Abierto',
+        subcategoria: 'Básicos',
+        grafica:
+          '    o o o \n' +
+          '┬─┬─┬─┬─┬─┐\n' +
+          '│ │ │ │ │ │\n' +
+          '│ * │ │ │ │\n' +
+          '* │ │ │ │ *'
+      },
+      {
+        id: 'D',
+        acorde: 'D',
+        categoria: 'Abierto',
+        subcategoria: 'Básicos',
+        grafica:
+          'x x o     \n' +
+          '┬─┬─┬─┬─┬─┐\n' +
+          '│ │ │ │ │ │\n' +
+          '│ │ │ * │ *\n' +
+          '│ │ │ │ * │'
+      },
+      {
+        id: 'A',
+        acorde: 'A',
+        categoria: 'Abierto',
+        subcategoria: 'Básicos',
+        grafica:
+          'x o     o \n' +
+          '┬─┬─┬─┬─┬─┐\n' +
+          '│ │ │ │ │ │\n' +
+          '│ │ * * * │\n' +
+          '│ │ │ │ │ │'
+      },
+      {
+        id: 'E',
+        acorde: 'E',
+        categoria: 'Abierto',
+        subcategoria: 'Básicos',
+        grafica:
+          'o     o o \n' +
+          '┬─┬─┬─┬─┬─┐\n' +
+          '│ │ │ * │ │\n' +
+          '│ * * │ │ │\n' +
+          '│ │ │ │ │ │'
+      },
+      {
+        id: 'Am',
+        acorde: 'Am',
+        categoria: 'Abierto',
+        subcategoria: 'Básicos',
+        grafica:
+          'x o     o \n' +
+          '┬─┬─┬─┬─┬─┐\n' +
+          '│ │ │ │ * │\n' +
+          '│ │ * * │ │\n' +
+          '│ │ │ │ │ │'
+      },
+      {
+        id: 'Em',
+        acorde: 'Em',
+        categoria: 'Abierto',
+        subcategoria: 'Básicos',
+        grafica:
+          'o   o o o \n' +
+          '┬─┬─┬─┬─┬─┐\n' +
+          '│ │ │ │ │ │\n' +
+          '│ * * │ │ │\n' +
+          '│ │ │ │ │ │'
+      },
+      {
+        id: 'Dm',
+        acorde: 'Dm',
+        categoria: 'Abierto',
+        subcategoria: 'Básicos',
+        grafica:
+          'x x o     \n' +
+          '┬─┬─┬─┬─┬─┐\n' +
+          '│ │ │ │ │ *\n' +
+          '│ │ │ * │ │\n' +
+          '│ │ │ │ * │'
+      },
+
+      // 2. Cejilla Básicos (6)
+      {
+        id: 'F',
+        acorde: 'F',
+        categoria: 'Cejilla',
+        subcategoria: 'Básicos',
+        grafica:
+          '      1fr \n' +
+          '┬─┬─┬─┬─┬─┐\n' +
+          '*═╪═╪═╪═╪═*\n' +
+          '│ │ │ * │ │\n' +
+          '│ * * │ │ │'
+      },
+      {
+        id: 'Bm',
+        acorde: 'Bm',
+        categoria: 'Cejilla',
+        subcategoria: 'Básicos',
+        grafica:
+          'x     2fr \n' +
+          '├─┼─┼─┼─┼─┤\n' +
+          '│ *═╪═╪═╪═*\n' +
+          '│ │ │ │ * │\n' +
+          '│ │ * * │ │'
+      },
+      {
+        id: 'Fm',
+        acorde: 'Fm',
+        categoria: 'Cejilla',
+        subcategoria: 'Básicos',
+        grafica:
+          '      1fr \n' +
+          '┬─┬─┬─┬─┬─┐\n' +
+          '*═╪═╪═╪═╪═*\n' +
+          '│ │ │ │ │ │\n' +
+          '│ * * │ │ │'
+      },
+      {
+        id: 'Cm',
+        acorde: 'Cm',
+        categoria: 'Cejilla',
+        subcategoria: 'Básicos',
+        grafica:
+          'x     3fr \n' +
+          '├─┼─┼─┼─┼─┤\n' +
+          '│ *═╪═╪═╪═*\n' +
+          '│ │ │ │ * │\n' +
+          '│ │ * * │ │'
+      },
+      {
+        id: 'B',
+        acorde: 'B',
+        categoria: 'Cejilla',
+        subcategoria: 'Básicos',
+        grafica:
+          'x     2fr \n' +
+          '├─┼─┼─┼─┼─┤\n' +
+          '│ *═╪═╪═╪═*\n' +
+          '│ │ │ │ │ │\n' +
+          '│ │ * * * │'
+      },
+      {
+        id: 'F#',
+        acorde: 'F#',
+        categoria: 'Cejilla',
+        subcategoria: 'Básicos',
+        grafica:
+          '      2fr \n' +
+          '├─┼─┼─┼─┼─┤\n' +
+          '*═╪═╪═╪═╪═*\n' +
+          '│ │ │ * │ │\n' +
+          '│ * * │ │ │'
+      },
+
+      // 3. Dominantes con séptima (6)
+      {
+        id: 'C7',
+        acorde: 'C7',
+        categoria: 'Abierto',
+        subcategoria: 'Séptimas',
+        grafica:
+          'x       o \n' +
+          '┬─┬─┬─┬─┬─┐\n' +
+          '│ │ │ │ * │\n' +
+          '│ │ * │ │ │\n' +
+          '│ * │ * │ │'
+      },
+      {
+        id: 'G7',
+        acorde: 'G7',
+        categoria: 'Abierto',
+        subcategoria: 'Séptimas',
+        grafica:
+          '    o o o \n' +
+          '┬─┬─┬─┬─┬─┐\n' +
+          '│ │ │ │ │ *\n' +
+          '│ * │ │ │ │\n' +
+          '* │ │ │ │ │'
+      },
+      {
+        id: 'D7',
+        acorde: 'D7',
+        categoria: 'Abierto',
+        subcategoria: 'Séptimas',
+        grafica:
+          'x x o     \n' +
+          '┬─┬─┬─┬─┬─┐\n' +
+          '│ │ │ │ * │\n' +
+          '│ │ │ * │ *\n' +
+          '│ │ │ │ │ │'
+      },
+      {
+        id: 'A7',
+        acorde: 'A7',
+        categoria: 'Abierto',
+        subcategoria: 'Séptimas',
+        grafica:
+          'x o   o o \n' +
+          '┬─┬─┬─┬─┬─┐\n' +
+          '│ │ │ │ │ │\n' +
+          '│ │ * │ * │\n' +
+          '│ │ │ │ │ │'
+      },
+      {
+        id: 'E7',
+        acorde: 'E7',
+        categoria: 'Abierto',
+        subcategoria: 'Séptimas',
+        grafica:
+          'o   o   o \n' +
+          '┬─┬─┬─┬─┬─┐\n' +
+          '│ │ │ * │ │\n' +
+          '│ * │ │ │ │\n' +
+          '│ │ │ │ │ │'
+      },
+      {
+        id: 'B7',
+        acorde: 'B7',
+        categoria: 'Abierto',
+        subcategoria: 'Séptimas',
+        grafica:
+          'x       o \n' +
+          '┬─┬─┬─┬─┬─┐\n' +
+          '│ │ * │ │ │\n' +
+          '│ * │ * │ *\n' +
+          '│ │ │ │ │ │'
+      },
+
+      // 4. Séptimas mayores y menores 7 (6)
+      {
+        id: 'Cmaj7',
+        acorde: 'Cmaj7',
+        categoria: 'Abierto',
+        subcategoria: 'Séptimas',
+        grafica:
+          'x     o o \n' +
+          '┬─┬─┬─┬─┬─┐\n' +
+          '│ │ │ │ │ │\n' +
+          '│ │ * │ │ │\n' +
+          '│ * │ │ │ │'
+      },
+      {
+        id: 'Fmaj7',
+        acorde: 'Fmaj7',
+        categoria: 'Abierto',
+        subcategoria: 'Séptimas',
+        grafica:
+          'x x     o \n' +
+          '┬─┬─┬─┬─┬─┐\n' +
+          '│ │ │ │ * │\n' +
+          '│ │ │ * │ │\n' +
+          '│ │ * │ │ │'
+      },
+      {
+        id: 'Am7',
+        acorde: 'Am7',
+        categoria: 'Abierto',
+        subcategoria: 'Séptimas',
+        grafica:
+          'x o   o o \n' +
+          '┬─┬─┬─┬─┬─┐\n' +
+          '│ │ │ │ * │\n' +
+          '│ │ * │ │ │\n' +
+          '│ │ │ │ │ │'
+      },
+      {
+        id: 'Em7',
+        acorde: 'Em7',
+        categoria: 'Abierto',
+        subcategoria: 'Séptimas',
+        grafica:
+          'o   o o o \n' +
+          '┬─┬─┬─┬─┬─┐\n' +
+          '│ │ │ │ │ │\n' +
+          '│ * │ │ │ │\n' +
+          '│ │ │ │ │ │'
+      },
+      {
+        id: 'Dm7',
+        acorde: 'Dm7',
+        categoria: 'Abierto',
+        subcategoria: 'Séptimas',
+        grafica:
+          'x x o     \n' +
+          '┬─┬─┬─┬─┬─┐\n' +
+          '│ │ │ │ *═*\n' +
+          '│ │ │ * │ │\n' +
+          '│ │ │ │ │ │'
+      },
+      {
+        id: 'Bm7',
+        acorde: 'Bm7',
+        categoria: 'Cejilla',
+        subcategoria: 'Séptimas',
+        grafica:
+          'x     2fr \n' +
+          '├─┼─┼─┼─┼─┤\n' +
+          '│ *═╪═╪═╪═*\n' +
+          '│ │ │ │ * │\n' +
+          '│ │ * │ │ │'
+      },
+
+      // 5. Suspendidos y add9 (6)
+      {
+        id: 'Dsus2',
+        acorde: 'Dsus2',
+        categoria: 'Abierto',
+        subcategoria: 'Sus/add9',
+        grafica:
+          'x x o   o \n' +
+          '┬─┬─┬─┬─┬─┐\n' +
+          '│ │ │ │ │ │\n' +
+          '│ │ │ * │ │\n' +
+          '│ │ │ │ * │'
+      },
+      {
+        id: 'Dsus4',
+        acorde: 'Dsus4',
+        categoria: 'Abierto',
+        subcategoria: 'Sus/add9',
+        grafica:
+          'x x o     \n' +
+          '┬─┬─┬─┬─┬─┐\n' +
+          '│ │ │ │ │ │\n' +
+          '│ │ │ * │ │\n' +
+          '│ │ │ │ * *'
+      },
+      {
+        id: 'Asus2',
+        acorde: 'Asus2',
+        categoria: 'Abierto',
+        subcategoria: 'Sus/add9',
+        grafica:
+          'x o   o o \n' +
+          '┬─┬─┬─┬─┬─┐\n' +
+          '│ │ │ │ │ │\n' +
+          '│ │ * * │ │\n' +
+          '│ │ │ │ │ │'
+      },
+      {
+        id: 'Asus4',
+        acorde: 'Asus4',
+        categoria: 'Abierto',
+        subcategoria: 'Sus/add9',
+        grafica:
+          'x o     o \n' +
+          '┬─┬─┬─┬─┬─┐\n' +
+          '│ │ │ │ │ │\n' +
+          '│ │ * * │ │\n' +
+          '│ │ │ │ * │'
+      },
+      {
+        id: 'Esus4',
+        acorde: 'Esus4',
+        categoria: 'Abierto',
+        subcategoria: 'Sus/add9',
+        grafica:
+          'o     o o \n' +
+          '┬─┬─┬─┬─┬─┐\n' +
+          '│ │ │ │ │ │\n' +
+          '│ * * * │ │\n' +
+          '│ │ │ │ │ │'
+      },
+      {
+        id: 'Cadd9',
+        acorde: 'Cadd9',
+        categoria: 'Abierto',
+        subcategoria: 'Sus/add9',
+        grafica:
+          'x   o     \n' +
+          '┬─┬─┬─┬─┬─┐\n' +
+          '│ │ │ │ │ │\n' +
+          '│ │ * │ │ │\n' +
+          '│ * │ │ * *'
+      },
+
+      // 6. Cejillas adicionales / disminuidos (4)
+      {
+        id: 'Gm',
+        acorde: 'Gm',
+        categoria: 'Cejilla',
+        subcategoria: 'Cejilla+',
+        grafica:
+          '      3fr \n' +
+          '├─┼─┼─┼─┼─┤\n' +
+          '*═╪═╪═╪═╪═*\n' +
+          '│ │ │ │ │ │\n' +
+          '│ * * │ │ │'
+      },
+      {
+        id: 'F#m',
+        acorde: 'F#m',
+        categoria: 'Cejilla',
+        subcategoria: 'Cejilla+',
+        grafica:
+          '      2fr \n' +
+          '├─┼─┼─┼─┼─┤\n' +
+          '*═╪═╪═╪═╪═*\n' +
+          '│ │ │ │ │ │\n' +
+          '│ * * │ │ │'
+      },
+      {
+        id: 'C#m',
+        acorde: 'C#m',
+        categoria: 'Cejilla',
+        subcategoria: 'Cejilla+',
+        grafica:
+          'x     4fr \n' +
+          '├─┼─┼─┼─┼─┤\n' +
+          '│ *═╪═╪═╪═*\n' +
+          '│ │ │ │ * │\n' +
+          '│ │ * * │ │'
+      },
+      {
+        id: 'Bdim',
+        acorde: 'Bdim',
+        categoria: 'Cejilla',
+        subcategoria: 'Cejilla+',
+        grafica:
+          'x       x \n' +
+          '┬─┬─┬─┬─┬─┐\n' +
+          '│ │ │ │ │ │\n' +
+          '│ * │ │ │ │\n' +
+          '│ │ * │ * │'
+      }
+    ];
+
+    function crearAcordeVacio(base) {
+      return recalcularAcorde({
+        ...base,
+        pulsos: ['Sin iniciar', 'Sin iniciar', 'Sin iniciar', 'Sin iniciar'],
+        notas: ''
+      });
+    }
+
+    function obtenerAcordesIniciales() {
+      return CATALOGO_ACORDES.map(crearAcordeVacio);
+    }
+
+    // --- CÁLCULO DINÁMICO DE DOMINIO Y ESTADO ---
+    function calcularDominioNumerico(pulsos) {
+      if (!Array.isArray(pulsos) || pulsos.length === 0) return 0;
+      const suma = pulsos.reduce((acc, p) => acc + (PESOS_PULSO[p] ?? 0), 0);
+      return Math.round(suma / pulsos.length);
+    }
+
+    function calcularEstado(pulsos, dominioNum) {
+      if (dominioNum === 100) return 'Dominado';
+      const todosSinIniciar = pulsos.every(p => p === 'Sin iniciar');
+      if (dominioNum === 0 && todosSinIniciar) return 'Pendiente';
+      return 'En Progreso';
+    }
+
+    function recalcularAcorde(item) {
+      const domNum = calcularDominioNumerico(item.pulsos);
+      return {
+        ...item,
+        dominio: `${domNum}%`,
+        dominioNum: domNum,
+        estado: calcularEstado(item.pulsos, domNum)
+      };
+    }
+
+    function calcularKPIs(acordes) {
+      const total = acordes.length;
+      if (total === 0) {
+        return {
+          dominados: '0 / 0',
+          resumenEstados: '0 Dominados · 0 En Progreso · 0 Pendientes',
+          progresoGeneral: '0%',
+          abiertosVsCejilla: '0 | 0'
+        };
+      }
+
+      let dominados = 0;
+      let enProgreso = 0;
+      let pendientes = 0;
+      let abiertos = 0;
+      let cejilla = 0;
+      let sumaDominio = 0;
+
+      acordes.forEach(a => {
+        if (a.estado === 'Dominado') dominados++;
+        else if (a.estado === 'Pendiente') pendientes++;
+        else enProgreso++;
+
+        if (a.categoria === 'Abierto') abiertos++;
+        else if (a.categoria === 'Cejilla') cejilla++;
+
+        sumaDominio += (a.dominioNum ?? parseInt(a.dominio, 10)) || 0;
+      });
+
+      const pctGeneral = Math.round(sumaDominio / total);
+
+      return {
+        dominados: `${dominados} / ${total}`,
+        resumenEstados: `${dominados} Dom. · ${enProgreso} En Prog. · ${pendientes} Pend.`,
+        progresoGeneral: `${pctGeneral}%`,
+        abiertosVsCejilla: `${abiertos} | ${cejilla}`
+      };
+    }
+
+    // --- UTILIDADES DE ALMACENAMIENTO LOCAL ---
+    function safeGetStorage(key) {
+      try {
+        return localStorage.getItem(key);
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function safeSetStorage(key, value) {
+      try {
+        localStorage.setItem(key, value);
+      } catch (e) {
+        console.warn('No se pudo guardar en localStorage:', e);
+      }
+    }
+
+    function guardarAcordesLocal() {
+      safeSetStorage(STORAGE_KEYS.acordes, JSON.stringify(dataAcordes));
+    }
+
+    function cargarAcordesLocal() {
+      const raw = safeGetStorage(STORAGE_KEYS.acordes);
+      if (!raw) {
+        const iniciales = obtenerAcordesIniciales();
+        safeSetStorage(STORAGE_KEYS.acordes, JSON.stringify(iniciales));
+        return iniciales;
+      }
+      try {
+        const guardados = JSON.parse(raw);
+        if (!Array.isArray(guardados)) throw new Error('Formato inválido');
+
+        // Merge inteligente por 'id' o 'acorde' contra CATALOGO_ACORDES
+        const mapPorId = new Map();
+        const mapPorNombre = new Map();
+        guardados.forEach(item => {
+          if (item && item.id !== undefined) mapPorId.set(String(item.id), item);
+          if (item && item.acorde) mapPorNombre.set(String(item.acorde), item);
+        });
+
+        const merged = CATALOGO_ACORDES.map(base => {
+          const prev = mapPorId.get(String(base.id)) || mapPorNombre.get(String(base.acorde));
+          if (!prev) return crearAcordeVacio(base);
+
+          const pulsosValidos = Array.isArray(prev.pulsos) && prev.pulsos.length === 4
+            ? prev.pulsos.map(p => OPCIONES_PULSO.includes(p) ? p : 'Sin iniciar')
+            : ['Sin iniciar', 'Sin iniciar', 'Sin iniciar', 'Sin iniciar'];
+
+          return recalcularAcorde({
+            ...base,
+            pulsos: pulsosValidos,
+            notas: typeof prev.notas === 'string' ? prev.notas : ''
+          });
+        });
+
+        safeSetStorage(STORAGE_KEYS.acordes, JSON.stringify(merged));
+        acordesMap = new Map(merged.map(a => [String(a.id), a]));
+        return merged;
+      } catch (e) {
+        const iniciales = obtenerAcordesIniciales();
+        safeSetStorage(STORAGE_KEYS.acordes, JSON.stringify(iniciales));
+        acordesMap = new Map(iniciales.map(a => [String(a.id), a]));
+        return iniciales;
+      }
+    }
+
+    // --- ESTADO GLOBAL DE LA APP ---
+    let dataAcordes = [];
+    let filtroCat = 'Todos';
+    let filtroState = 'Todos';
+    let soloEstudiando = false;
+    let estudiandoSet = new Set();
+
+    // Caché de referencias DOM (evita getElementById repetido)
+    const DOM = {};
+
+    function cacheDOM() {
+      const ids = [
+        'grid','searchBox','resultsCount','btnClearFilters','kpisSection','btnToggleDash',
+        'kpiDominados','kpiResumen','kpiProgreso','kpiBarra','kpiCategoria',
+        'chordSelect','sortSelect','catFilters','stateFilters','btnSoloEstudiando','btnToggleFilters','filtersPanel',
+        'beatIndicators','timerDisplay','metroSummary','btnMetro','bpmInput','beatsInput',
+        'countInCheck','targetMinutes','timerStatus','toast','resetModal','importFileInput',
+        'metroSettings'
+      ];
+      ids.forEach(id => { DOM[id] = document.getElementById(id); });
+    }
+
+    // Mapa de acordes por id para búsquedas O(1)
+    let acordesMap = new Map();
+
+    // Caché de diagramas SVG (se genera una vez por acorde)
+    const svgCache = new Map();
+
+    // Utilidad debounce
+    function debounce(fn, wait) {
+      let t;
+      return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), wait); };
+    }
+
+    function cargarEstudiandoLocal() {
+      const raw = safeGetStorage(STORAGE_KEYS.estudiando);
+      try {
+        const arr = raw ? JSON.parse(raw) : [];
+        return new Set(arr.map(String));
+      } catch (e) {
+        return new Set();
+      }
+    }
+
+    // --- INTERFAZ: TOGGLES ---
+    function toggleMetroConfig() {
+      DOM.metroSettings.classList.toggle('open');
+    }
+
+    function toggleFiltersPanel() {
+      const panel = DOM.filtersPanel;
+      const btn = DOM.btnToggleFilters;
+      const isOpen = panel.classList.toggle('open');
+      btn.textContent = isOpen ? '✕ Cerrar' : '🎛️ Filtros';
+    }
+
+    function aplicarPreferenciaDashboard(mostrar) {
+      const kpis = DOM.kpisSection;
+      const btn = DOM.btnToggleDash;
+      if (mostrar) {
+        kpis.classList.remove('hidden');
+        btn.textContent = '📊 Ocultar Dashboard';
+      } else {
+        kpis.classList.add('hidden');
+        btn.textContent = '📊 Mostrar Dashboard';
+      }
+    }
+
+    function toggleDashboard() {
+      const kpis = DOM.kpisSection;
+      const visibleAhora = !kpis.classList.contains('hidden');
+      aplicarPreferenciaDashboard(!visibleAhora);
+    }
+
+    // --- RENDERIZADO DE DIAGRAMAS SVG DESDE ASCII ---
+    function renderDiagramaSVG(texto) {
+      if (!texto) return '';
+      if (svgCache.has(texto)) return svgCache.get(texto);
+
+      const lines = (texto || '').split(/\r?\n/);
+      if (lines.length < 5 || (!lines[1].includes('┬') && !lines[1].includes('├'))) {
+        const result = `<pre class="diagram">${texto || ''}</pre>`;
+        svgCache.set(texto, result);
+        return result;
+      }
+
+      const topLine = lines[0];
+      const isNut = lines[1].includes('┬');
+      const fretMatch = topLine.match(/(\d+fr)/i);
+      const fretLabel = fretMatch ? fretMatch[1] : '';
+
+      const startX = 16;
+      const stepX = 18;
+      const topY = 20;
+      const stepY = 20;
+      const endX = startX + stepX * 5;
+      const bottomY = topY + stepY * 3;
+
+      let svg = `<svg class="chord-svg" viewBox="0 0 136 90" xmlns="http://www.w3.org/2000/svg" aria-label="Diagrama de acorde">`;
+
+      // Marcadores superiores (x / o)
+      for (let s = 0; s < 6; s++) {
+        const ch = (topLine[s * 2] || '').toLowerCase();
+        const cx = startX + s * stepX;
+        if (ch === 'x') {
+          svg += `<path d="M${cx - 3.5} 7.5 L${cx + 3.5} 14.5 M${cx + 3.5} 7.5 L${cx - 3.5} 14.5" stroke="#dc2626" stroke-width="1.8" stroke-linecap="round"/>`;
+        } else if (ch === 'o') {
+          svg += `<circle cx="${cx}" cy="11" r="3.6" fill="none" stroke="#1e3a5f" stroke-width="1.7"/>`;
+        }
+      }
+
+      // Etiqueta de traste (ej. 3fr)
+      if (fretLabel) {
+        svg += `<text x="${endX + 7}" y="${topY + stepY * 0.65}" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#4b5563">${fretLabel}</text>`;
+      }
+
+      // Cuerdas verticales
+      for (let s = 0; s < 6; s++) {
+        const x = startX + s * stepX;
+        svg += `<line x1="${x}" y1="${topY}" x2="${x}" y2="${bottomY}" stroke="#9ca3af" stroke-width="1.3"/>`;
+      }
+
+      // Cejuela superior y trastes horizontales
+      svg += `<line x1="${startX}" y1="${topY}" x2="${endX}" y2="${topY}" stroke="#111827" stroke-width="${isNut ? 3.5 : 1.5}" stroke-linecap="round"/>`;
+      for (let f = 1; f <= 3; f++) {
+        const y = topY + f * stepY;
+        svg += `<line x1="${startX}" y1="${y}" x2="${endX}" y2="${y}" stroke="#9ca3af" stroke-width="1.3"/>`;
+      }
+
+      // Puntos y barras de cejilla en los 3 trastes
+      for (let r = 0; r < 3; r++) {
+        const rowStr = lines[2 + r] || '';
+        const cy = topY + r * stepY + stepY / 2;
+
+        if (rowStr.includes('═')) {
+          const stars = [];
+          for (let s = 0; s < 6; s++) {
+            if (rowStr[s * 2] === '*') stars.push(s);
+          }
+          if (stars.length >= 2) {
+            const bx1 = startX + stars[0] * stepX;
+            const bx2 = startX + stars[stars.length - 1] * stepX;
+            svg += `<line x1="${bx1}" y1="${cy}" x2="${bx2}" y2="${cy}" stroke="#1e3a5f" stroke-width="10" stroke-linecap="round"/>`;
+          }
+        }
+
+        for (let s = 0; s < 6; s++) {
+          if (rowStr[s * 2] === '*') {
+            const cx = startX + s * stepX;
+            svg += `<circle cx="${cx}" cy="${cy}" r="5.2" fill="#1e3a5f"/>`;
+          }
+        }
+      }
+
+      svg += `</svg>`;
+      svgCache.set(texto, svg);
+      return svg;
+    }
+
+    // --- ACTUALIZACIÓN DE KPIs Y SELECTORES ---
+    function actualizarKPIsUI() {
+      const kpis = calcularKPIs(dataAcordes);
+      DOM.kpiDominados.textContent = kpis.dominados;
+      DOM.kpiResumen.textContent = kpis.resumenEstados;
+      DOM.kpiProgreso.textContent = kpis.progresoGeneral;
+      DOM.kpiBarra.style.width = kpis.progresoGeneral;
+      DOM.kpiCategoria.textContent = kpis.abiertosVsCejilla;
+    }
+
+    function poblarSelectorAcordes(onlyUpdateId) {
+      const sel = DOM.chordSelect;
+      if (onlyUpdateId) {
+        // Actualización parcial: solo cambia el texto de la opción correspondiente
+        const opt = sel.querySelector(`option[value="${onlyUpdateId}"]`);
+        if (opt) {
+          const a = acordesMap.get(String(onlyUpdateId));
+          if (a) opt.textContent = `${a.acorde} (${a.dominio})`;
+        }
+        actualizarBotonEstudiando();
+        return;
+      }
+      const valorActual = sel.value || 'Todos';
+      sel.innerHTML = '<option value="Todos">🎸 Todos los acordes</option>' +
+        dataAcordes.map(a => `<option value="${a.id}">${a.acorde} (${a.dominio})</option>`).join('');
+      sel.value = Array.from(sel.options).some(o => o.value === valorActual) ? valorActual : 'Todos';
+      actualizarBotonEstudiando();
+    }
+
+    function actualizarBotonEstudiando() {
+      const btn = DOM.btnSoloEstudiando;
+      if (btn) btn.textContent = `⭐ Estudiando (${estudiandoSet.size})`;
+    }
+
+    // --- ACCIONES DE USUARIO SOBRE ACORDES ---
+    function toggleEstudiando(id) {
+      const key = String(id);
+      if (estudiandoSet.has(key)) estudiandoSet.delete(key);
+      else estudiandoSet.add(key);
+
+      safeSetStorage(STORAGE_KEYS.estudiando, JSON.stringify([...estudiandoSet]));
+      actualizarBotonEstudiando();
+      renderAcordes();
+      showToast(estudiandoSet.has(key) ? 'Añadido a Estudiando ⭐' : 'Quitado de Estudiando');
+    }
+
+    function toggleFiltroEstudiando(btn) {
+      soloEstudiando = !soloEstudiando;
+      btn.classList.toggle('active', soloEstudiando);
+      renderAcordes();
+    }
+
+    function setFilter(tipo, valor, btn) {
+      const parent = btn.parentElement;
+      Array.from(parent.children).forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      if (tipo === 'cat') filtroCat = valor;
+      else filtroState = valor;
+      renderAcordes();
+    }
+
+    function limpiarFiltros() {
+      DOM.searchBox.value = '';
+      DOM.chordSelect.value = 'Todos';
+      DOM.sortSelect.value = 'original';
+      filtroCat = 'Todos';
+      filtroState = 'Todos';
+      soloEstudiando = false;
+
+      DOM.btnSoloEstudiando.classList.remove('active');
+      Array.from(DOM.catFilters.children).forEach((b, i) => b.classList.toggle('active', i === 0));
+      Array.from(DOM.stateFilters.children).forEach((b, i) => b.classList.toggle('active', i === 0));
+
+      renderAcordes();
+    }
+
+    function getClasePulso(val) {
+      if (val.startsWith('Sin')) return 'val-Sin';
+      if (val.startsWith('Con')) return 'val-Con';
+      if (val.startsWith('Limpio')) return 'val-Limpio';
+      return 'val-Dominado';
+    }
+
+    function renderAcordes() {
+      const q = DOM.searchBox.value.toLowerCase().trim();
+      const chordSel = DOM.chordSelect.value;
+      const sortMode = DOM.sortSelect.value;
+      const grid = DOM.grid;
+
+      let filtrados = dataAcordes.filter(a => {
+        const matchQ = !q || a.acorde.toLowerCase().includes(q) || (a.notas || '').toLowerCase().includes(q) || (a.subcategoria || '').toLowerCase().includes(q);
+        const matchCat =
+          filtroCat === 'Todos' ||
+          a.categoria === filtroCat ||
+          a.subcategoria === filtroCat;
+        const matchSt = filtroState === 'Todos' ||
+          (filtroState === 'Con dificultad' ? a.pulsos.some(p => p === 'Con dificultad') : a.estado === filtroState);
+        const matchChord = chordSel === 'Todos' || String(a.id) === chordSel;
+        const matchEst = !soloEstudiando || estudiandoSet.has(String(a.id));
+        return matchQ && matchCat && matchSt && matchChord && matchEst;
+      });
+
+      if (sortMode !== 'original') {
+        filtrados = [...filtrados].sort((a, b) => {
+          const domA = (a.dominioNum ?? parseInt(a.dominio, 10)) || 0;
+          const domB = (b.dominioNum ?? parseInt(b.dominio, 10)) || 0;
+          return sortMode === 'desc' ? domB - domA : domA - domB;
+        });
+      }
+
+      DOM.resultsCount.textContent = `Mostrando ${filtrados.length} de ${dataAcordes.length} acordes`;
+
+      const hayFiltros = q !== '' || chordSel !== 'Todos' || sortMode !== 'original' || filtroCat !== 'Todos' || filtroState !== 'Todos' || soloEstudiando;
+      DOM.btnClearFilters.classList.toggle('hidden', !hayFiltros);
+
+      if (!filtrados.length) {
+        grid.innerHTML = '<p style="color:#6b7280;">No hay acordes que coincidan con el filtro.</p>';
+        return;
+      }
+
+      grid.innerHTML = filtrados.map(a => {
+        const estadoCls = a.estado.split(' ')[0];
+        const isEst = estudiandoSet.has(String(a.id));
+        const safeId = String(a.id).replace(/'/g, "\\'");
+        const selectores = a.pulsos.map((p, i) => `
+          <div class="pulse-item">
+            <label>Pulso ${i + 1}</label>
+            <select class="pulse-select ${getClasePulso(p)}" onchange="cambiarPulso('${safeId}', ${i + 1}, this)">
+              ${OPCIONES_PULSO.map(op => `<option value="${op}" ${op === p ? 'selected' : ''}>${op}</option>`).join('')}
+            </select>
+          </div>
+        `).join('');
+
+        return `
+          <div class="card ${isEst ? 'is-studying' : ''}" id="card-${a.id}">
+            <div class="card-top">
+              <div class="chord-name">${a.acorde}</div>
+              <div class="badges">
+                <button class="btn-study ${isEst ? 'active' : ''}" onclick="toggleEstudiando('${safeId}')" title="Marcar como estudiando ahora">
+                  ${isEst ? '⭐ Estudiando' : '☆ Practicar'}
+                </button>
+                <span class="badge cat-${a.categoria}">${a.categoria}</span>
+                ${a.subcategoria && a.subcategoria !== 'Básicos' ? `<span class="badge cat-Sub">${a.subcategoria}</span>` : ''}
+                <span class="badge st-${estadoCls}" id="st-${a.id}">${a.estado}</span>
+              </div>
+            </div>
+            <div class="diagram-wrap">
+              ${renderDiagramaSVG(a.grafica)}
+              <div class="mastery-box">
+                <div class="mastery-pct" id="dom-${a.id}">${a.dominio}</div>
+                <div class="mastery-lbl">Dominio</div>
+              </div>
+            </div>
+            <div class="pulses">${selectores}</div>
+            <input class="notes-input" type="text" value="${(a.notas || '').replace(/"/g, '&quot;')}" placeholder="Añadir nota..." onblur="guardarNota('${safeId}', this.value)">
+          </div>
+        `;
+      }).join('');
+    }
+
+    function cambiarPulso(id, numPulso, selectEl) {
+      const val = selectEl.value;
+      selectEl.className = 'pulse-select ' + getClasePulso(val);
+
+      const item = acordesMap.get(String(id));
+      if (!item) return;
+
+      item.pulsos[numPulso - 1] = val;
+      recalcularAcorde(item);
+      guardarAcordesLocal();
+
+      const domEl = DOM.grid.querySelector(`#dom-${item.id}`);
+      if (domEl) domEl.textContent = item.dominio;
+      const stEl = DOM.grid.querySelector(`#st-${item.id}`);
+      if (stEl) {
+        stEl.textContent = item.estado;
+        stEl.className = 'badge st-' + item.estado.split(' ')[0];
+      }
+
+      actualizarKPIsUI();
+      poblarSelectorAcordes(item.id);
+      showToast('Guardado ✓');
+    }
+
+    function guardarNota(id, texto) {
+      const item = acordesMap.get(String(id));
+      if (!item || item.notas === texto) return;
+      item.notas = texto;
+      guardarAcordesLocal();
+      showToast('Nota guardada ✓');
+    }
+
+    // --- TOAST DE NOTIFICACIÓN ---
+    let toastTimer = null;
+    function showToast(msg) {
+      DOM.toast.textContent = msg;
+      DOM.toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => DOM.toast.classList.remove('show'), 2200);
+    }
+
+    // --- EXPORTAR / IMPORTAR / RESTABLECER JSON ---
+    function exportarJSON() {
+      const payload = {
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        acordes: dataAcordes,
+        estudiando: [...estudiandoSet],
+        configMetronomo: {
+          bpm: getBPM(),
+          beats: getTotalBeats(),
+          minutes: validarTiempo(),
+          countIn: DOM.countInCheck.checked
+        }
+      };
+
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `seguimiento-acordes-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Respaldo JSON exportado ✓');
+    }
+
+    function importarJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed || !Array.isArray(parsed.acordes)) {
+            throw new Error('El archivo no contiene una lista válida de acordes.');
+          }
+
+          dataAcordes = parsed.acordes.map(recalcularAcorde);
+          guardarAcordesLocal();
+          acordesMap = new Map(dataAcordes.map(a => [String(a.id), a]));
+
+          if (Array.isArray(parsed.estudiando)) {
+            estudiandoSet = new Set(parsed.estudiando.map(String));
+            safeSetStorage(STORAGE_KEYS.estudiando, JSON.stringify([...estudiandoSet]));
+          }
+
+          if (parsed.configMetronomo) {
+            aplicarConfigMetronomoUI(parsed.configMetronomo);
+            safeSetStorage(STORAGE_KEYS.configMetro, JSON.stringify(parsed.configMetronomo));
+          }
+
+          actualizarKPIsUI();
+          poblarSelectorAcordes();
+          renderAcordes();
+          showToast('Datos importados correctamente ✓');
+        } catch (err) {
+          showToast('Error al importar: archivo inválido');
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function abrirModalRestablecer() {
+      DOM.resetModal.classList.remove('hidden');
+    }
+
+    function cerrarModalRestablecer() {
+      DOM.resetModal.classList.add('hidden');
+    }
+
+    function cerrarModalSiBackdrop(event) {
+      if (event.target.id === 'resetModal') cerrarModalRestablecer();
+    }
+
+    function confirmarRestablecerDatos() {
+      cerrarModalRestablecer();
+      dataAcordes = obtenerAcordesIniciales();
+      guardarAcordesLocal();
+      acordesMap = new Map(dataAcordes.map(a => [String(a.id), a]));
+
+      estudiandoSet = new Set();
+      safeSetStorage(STORAGE_KEYS.estudiando, JSON.stringify([]));
+
+      limpiarFiltros();
+      actualizarKPIsUI();
+      poblarSelectorAcordes();
+      renderAcordes();
+      showToast('Datos restablecidos a valores iniciales');
+    }
+
+    // --- METRÓNOMO DE ALTA PRECISIÓN (Web Audio API + Lookahead + Wake Lock) ---
+    let audioCtx = null;
+    let schedulerRAF = null;
+    let clockTimer = null;
+    let isRunning = false;
+    let nextNoteTime = 0;
+    let beatCount = 0;
+    let countInRemaining = 0;
+    let elapsedSeconds = 0;
+    let wakeLockSentinel = null;
+
+    function getBPM() {
+      let v = parseInt(DOM.bpmInput.value, 10) || 120;
+      v = Math.min(180, Math.max(80, Math.round(v / 5) * 5));
+      DOM.bpmInput.value = String(v);
+      return v;
+    }
+
+    function getTotalBeats() {
+      let v = parseInt(DOM.beatsInput.value, 10) || 4;
+      if (![3, 4, 6].includes(v)) v = 4;
+      DOM.beatsInput.value = String(v);
+      return v;
+    }
+
+    function validarTiempo() {
+      let v = parseInt(DOM.targetMinutes.value, 10) || 2;
+      v = Math.min(8, Math.max(2, v));
+      DOM.targetMinutes.value = String(v);
+      return v;
+    }
+
+    function actualizarResumenMetro() {
+      if (DOM.metroSummary) {
+        DOM.metroSummary.textContent = `${getBPM()} BPM · ${getTotalBeats()}/4 · ${validarTiempo()}m`;
+      }
+    }
+
+    function aplicarConfigMetronomoUI(cfg) {
+      if (!cfg) return;
+      let bpm = parseInt(cfg.bpm, 10) || 120;
+      bpm = Math.min(180, Math.max(80, Math.round(bpm / 5) * 5));
+      DOM.bpmInput.value = String(bpm);
+
+      let beats = parseInt(cfg.beats, 10) || 4;
+      if (![3, 4, 6].includes(beats)) beats = 4;
+      DOM.beatsInput.value = String(beats);
+
+      let minutes = parseInt(cfg.minutes, 10) || 2;
+      minutes = Math.min(8, Math.max(2, minutes));
+      DOM.targetMinutes.value = String(minutes);
+
+      DOM.countInCheck.checked = cfg.countIn !== false;
+      actualizarPulsosUI();
+      actualizarResumenMetro();
+    }
+
+    function guardarConfigMetronomoLocal() {
+      const cfg = {
+        bpm: getBPM(),
+        beats: getTotalBeats(),
+        minutes: validarTiempo(),
+        countIn: DOM.countInCheck.checked
+      };
+      safeSetStorage(STORAGE_KEYS.configMetro, JSON.stringify(cfg));
+    }
+
+    function actualizarPulsosUI() {
+      const total = getTotalBeats();
+      const container = DOM.beatIndicators;
+      let html = '';
+      for (let i = 1; i <= total; i++) {
+        html += `<div class="beat-dot" id="beatDot-${i - 1}">${i}</div>`;
+      }
+      container.innerHTML = html;
+      beatCount = 0;
+    }
+
+    function cambiarPulsos() {
+      actualizarPulsosUI();
+      actualizarResumenMetro();
+      guardarConfigMetronomoLocal();
+    }
+
+    function cambiarTiempo() {
+      validarTiempo();
+      actualizarResumenMetro();
+      guardarConfigMetronomoLocal();
+    }
+
+    function ajustarBPM(delta) {
+      const nuevo = Math.min(180, Math.max(80, getBPM() + delta));
+      DOM.bpmInput.value = String(nuevo);
+      actualizarConfigMetronomo();
+    }
+
+    function actualizarConfigMetronomo() {
+      getBPM();
+      actualizarResumenMetro();
+      guardarConfigMetronomoLocal();
+    }
+
+    function limpiarIndicadores() {
+      document.querySelectorAll('#beatIndicators .beat-dot').forEach(dot => {
+        dot.className = 'beat-dot';
+      });
+    }
+
+    function formatTime(totalSec) {
+      const m = String(Math.floor(totalSec / 60)).padStart(2, '0');
+      const s = String(totalSec % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function playChime(freq, count) {
+      if (!audioCtx) return;
+      for (let i = 0; i < count; i++) {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        const start = audioCtx.currentTime + i * 0.14;
+        osc.type = 'triangle';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.25, start);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.12);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(start);
+        osc.stop(start + 0.12);
+      }
+    }
+
+    function programarPulso(time) {
+      const totalBeats = getTotalBeats();
+      const delayMs = Math.max(0, (time - audioCtx.currentTime) * 1000);
+
+      // Fase de aviso anticipado (Count-in)
+      if (countInRemaining > 0) {
+        const currentCountInIndex = totalBeats - countInRemaining;
+        const remainingSnapshot = countInRemaining;
+
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.value = currentCountInIndex === 0 ? 520 : 440;
+        gain.gain.setValueAtTime(0.22, time);
+        gain.gain.exponentialRampToValueAtTime(0.001, time + 0.05);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(time);
+        osc.stop(time + 0.05);
+
+        setTimeout(() => {
+          if (!isRunning) return;
+          limpiarIndicadores();
+          const dot = document.getElementById(`beatDot-${currentCountInIndex}`);
+          if (dot) dot.className = 'beat-dot countin';
+          DOM.timerStatus.textContent = `Prepárate (${remainingSnapshot})`;
+          DOM.timerStatus.className = 'timer-status countin';
+        }, delayMs);
+
+        countInRemaining--;
+        return;
+      }
+
+      const beatIndex = beatCount % totalBeats;
+      const isAccent = beatIndex === 0;
+
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.frequency.value = isAccent ? 1000 : 700;
+      gain.gain.setValueAtTime(0.3, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.05);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(time);
+      osc.stop(time + 0.05);
+
+      setTimeout(() => {
+        if (!isRunning) return;
+        if (!clockTimer) {
+          DOM.timerStatus.textContent = 'En práctica';
+          DOM.timerStatus.className = 'timer-status';
+          clockTimer = setInterval(updateClock, 1000);
+        }
+        limpiarIndicadores();
+        const dot = document.getElementById(`beatDot-${beatIndex}`);
+        if (dot) dot.className = 'beat-dot ' + (isAccent ? 'accent' : 'flash');
+      }, delayMs);
+
+      beatCount++;
+    }
+
+    function scheduler() {
+      if (!isRunning || !audioCtx) return;
+      const scheduleAheadTime = 0.12;
+      while (nextNoteTime < audioCtx.currentTime + scheduleAheadTime) {
+        programarPulso(nextNoteTime);
+        nextNoteTime += 60.0 / getBPM();
+      }
+      if (isRunning) {
+        schedulerRAF = requestAnimationFrame(scheduler);
+      }
+    }
+
+    function updateClock() {
+      elapsedSeconds++;
+      DOM.timerDisplay.textContent = formatTime(elapsedSeconds);
+
+      const targetSec = validarTiempo() * 60;
+
+      if (elapsedSeconds >= targetSec) {
+        DOM.timerStatus.textContent = '⏰ Completado';
+        DOM.timerStatus.className = 'timer-status done';
+        playChime(880, 3);
+        showToast('⏰ ¡Tiempo de práctica completado!');
+        stopMetronome();
+      }
+    }
+
+    async function activarWakeLock() {
+      try {
+        if ('wakeLock' in navigator && !wakeLockSentinel) {
+          wakeLockSentinel = await navigator.wakeLock.request('screen');
+          wakeLockSentinel.addEventListener('release', () => {
+            wakeLockSentinel = null;
+          });
+        }
+      } catch (e) {}
+    }
+
+    function liberarWakeLock() {
+      try {
+        if (wakeLockSentinel) {
+          wakeLockSentinel.release();
+          wakeLockSentinel = null;
+        }
+      } catch (e) {}
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && isRunning) {
+        activarWakeLock();
+      }
+    });
+
+    function stopMetronome() {
+      isRunning = false;
+      if (schedulerRAF) cancelAnimationFrame(schedulerRAF);
+      schedulerRAF = null;
+      clearInterval(clockTimer);
+      clockTimer = null;
+      beatCount = 0;
+      countInRemaining = 0;
+      limpiarIndicadores();
+      liberarWakeLock();
+      DOM.btnMetro.textContent = '▶ Iniciar';
+      DOM.btnMetro.classList.remove('active');
+    }
+
+    function resetTimer() {
+      stopMetronome();
+      elapsedSeconds = 0;
+      DOM.timerDisplay.textContent = '00:00';
+      DOM.timerStatus.textContent = 'Listo';
+      DOM.timerStatus.className = 'timer-status';
+    }
+
+    function toggleMetronome() {
+      if (isRunning) {
+        stopMetronome();
+        const targetSec = validarTiempo() * 60;
+        if (elapsedSeconds < targetSec) {
+          DOM.timerStatus.textContent = elapsedSeconds === 0 ? 'Listo' : 'En pausa';
+          DOM.timerStatus.className = 'timer-status';
+        }
+      } else {
+        const targetSec = validarTiempo() * 60;
+        if (elapsedSeconds >= targetSec) resetTimer();
+
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        DOM.btnMetro.textContent = '⏹ Detener';
+        DOM.btnMetro.classList.add('active');
+
+        const useCountIn = DOM.countInCheck.checked;
+        countInRemaining = useCountIn ? getTotalBeats() : 0;
+        beatCount = 0;
+        isRunning = true;
+        nextNoteTime = audioCtx.currentTime + 0.05;
+
+        scheduler();
+        activarWakeLock();
+      }
+    }
+
+    // --- INICIALIZACIÓN ---
+    window.onload = () => {
+      // Cachear referencias DOM primero (antes de cualquier acceso)
+      cacheDOM();
+
+      // Dashboard inicia oculto por defecto
+      aplicarPreferenciaDashboard(false);
+
+      // Buscador con debounce (evita renders excesivos al escribir)
+      DOM.searchBox.addEventListener('input', debounce(() => renderAcordes(), 200));
+
+      // Cargar configuración guardada del metrónomo
+      const cachedCfg = safeGetStorage(STORAGE_KEYS.configMetro);
+      if (cachedCfg) {
+        try {
+          aplicarConfigMetronomoUI(JSON.parse(cachedCfg));
+        } catch (e) {
+          actualizarPulsosUI();
+          actualizarResumenMetro();
+        }
+      } else {
+        actualizarPulsosUI();
+        actualizarResumenMetro();
+      }
+
+      // Cargar acordes y favoritos desde localStorage
+      estudiandoSet = cargarEstudiandoLocal();
+      dataAcordes = cargarAcordesLocal();
+
+      actualizarKPIsUI();
+      poblarSelectorAcordes();
+      renderAcordes();
+    };
+  </script>
+</body>
+</html>
